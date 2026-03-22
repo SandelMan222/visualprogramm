@@ -8,4 +8,5 @@
     <Button android:id="@+id/btnGoCalc" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Калькулятор" />
     <Button android:id="@+id/btnGoMusic" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Плеер" />
     <Button android:id="@+id/btnGoLocation" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="GPS" />
+    <Button android:id="@+id/btnGoNetwork" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Сеть" />
 </LinearLayout>

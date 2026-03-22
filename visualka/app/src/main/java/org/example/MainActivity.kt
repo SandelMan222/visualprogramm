@@ -13,20 +13,22 @@ class MainActivity : AppCompatActivity() {
         val btnGoCalc = findViewById<Button>(R.id.btnGoCalc)
         val btnGoMusic = findViewById<Button>(R.id.btnGoMusic)
         val btnGoLocation = findViewById<Button>(R.id.btnGoLocation)
+        val btnGoNetwork = findViewById<Button>(R.id.btnGoNetwork)
 
         btnGoCalc.setOnClickListener {
-            val intent = Intent(this, CalculatorActivity::class.java)
-            startActivity(intent)
+            startActivity(Intent(this, CalculatorActivity::class.java))
         }
 
         btnGoMusic.setOnClickListener {
-            val intent = Intent(this, MusicActivity::class.java)
-            startActivity(intent)
+            startActivity(Intent(this, MusicActivity::class.java))
         }
 
         btnGoLocation.setOnClickListener {
-            val intent = Intent(this, LocationActivity::class.java)
-            startActivity(intent)
+            startActivity(Intent(this, LocationActivity::class.java))
+        }
+
+        btnGoNetwork.setOnClickListener {
+            startActivity(Intent(this, NetworkActivity::class.java))
         }
     }
 }
