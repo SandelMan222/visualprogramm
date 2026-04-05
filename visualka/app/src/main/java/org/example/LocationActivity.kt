@@ -11,13 +11,18 @@ import android.os.Bundle
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
-import java.io.File
+import org.zeromq.ZContext
+import org.zeromq.ZMQ
+import java.text.SimpleDateFormat
 import java.util.*
 
 class LocationActivity : AppCompatActivity() {
 
     lateinit var tvDannye: TextView
     lateinit var manager: LocationManager
+
+    @Volatile private var running = false
+    @Volatile private var lastLocation: Location? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,45 +34,74 @@ class LocationActivity : AppCompatActivity() {
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 100)
         } else {
-            nachatPoisk()
+            startAll()
         }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 100 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            nachatPoisk()
+            startAll()
         }
     }
 
+    private fun startAll() {
+        running = true
+        startGps()
+        startSenderThread()
+    }
+
     @SuppressLint("MissingPermission")
-    private fun nachatPoisk() {
-        val poslednyaya = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-        if (poslednyaya != null) {
-            pokazatIZapisat(poslednyaya)
+    private fun startGps() {
+        val last = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+        if (last != null) {
+            lastLocation = last
+            showOnScreen(last)
         }
 
         manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000, 1f, object : LocationListener {
             override fun onLocationChanged(loc: Location) {
-                pokazatIZapisat(loc)
+                lastLocation = loc
+                showOnScreen(loc)
             }
-            override fun onStatusChanged(p0: String?, p1: Int, p2: Bundle?) {}
+            override fun onStatusChanged(p: String?, s: Int, b: Bundle?) {}
         })
     }
 
-    private fun pokazatIZapisat(loc: Location) {
-        val lat = loc.latitude
-        val lon = loc.longitude
-        val alt = loc.altitude
-        val vrm = Date(loc.time).toString()
+    private fun showOnScreen(loc: Location) {
+        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        val time = sdf.format(Date(loc.time))
+        val text = "Широта: ${loc.latitude}\nДолгота: ${loc.longitude}\nВысота: ${loc.altitude}\nВремя: $time"
+        runOnUiThread { tvDannye.text = text }
+    }
 
-        val vivod = "Широта: $lat\nДолгота: $lon\nВысота: $alt\nВремя: $vrm"
-        tvDannye.text = vivod
+    private fun startSenderThread() {
+        Thread {
+            val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+            while (running) {
+                try {
+                    ZContext().use { ctx ->
+                        val socket = ctx.createSocket(ZMQ.REQ)
+                        socket.connect("tcp://192.168.0.12:5555")
+                        while (running) {
+                            val loc = lastLocation
+                            if (loc != null) {
+                                val json = "{\"latitude\":${loc.latitude},\"longitude\":${loc.longitude},\"altitude\":${loc.altitude},\"timestamp\":\"${sdf.format(Date(loc.time))}\"}"
+                                socket.send(json)
+                                socket.recvStr()
+                            }
+                            Thread.sleep(3000)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Thread.sleep(5000)
+                }
+            }
+        }.start()
+    }
 
-        val strokaFayla = "{ \"lat\": $lat, \"lon\": $lon, \"alt\": $alt, \"time\": \"$vrm\" }\n"
-        try {
-            val fail = File(filesDir, "log.json")
-            fail.appendText(strokaFayla)
-        } catch (e: Exception) { }
+    override fun onDestroy() {
+        super.onDestroy()
+        running = false
     }
 }
