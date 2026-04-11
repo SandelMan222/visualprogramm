@@ -30,5 +30,10 @@ class MainActivity : AppCompatActivity() {
         btnGoNetwork.setOnClickListener {
             startActivity(Intent(this, NetworkActivity::class.java))
         }
+        val btnGoCellInfo = findViewById<Button>(R.id.btnGoCellInfo)
+
+        btnGoCellInfo.setOnClickListener {
+            startActivity(Intent(this, CellInfoActivity::class.java))
+        }
     }
 }
