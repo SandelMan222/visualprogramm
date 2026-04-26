@@ -48,6 +48,7 @@ class LocationActivity : AppCompatActivity() {
     private fun startAll() {
         running = true
         startGps()
+        startDisplayThread()
         startSenderThread()
     }
 
@@ -56,23 +57,30 @@ class LocationActivity : AppCompatActivity() {
         val last = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
         if (last != null) {
             lastLocation = last
-            showOnScreen(last)
         }
 
-        manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000, 1f, object : LocationListener {
+        manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0, 0f, object : LocationListener {
             override fun onLocationChanged(loc: Location) {
                 lastLocation = loc
-                showOnScreen(loc)
             }
             override fun onStatusChanged(p: String?, s: Int, b: Bundle?) {}
         })
     }
 
-    private fun showOnScreen(loc: Location) {
-        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-        val time = sdf.format(Date(loc.time))
-        val text = "Широта: ${loc.latitude}\nДолгота: ${loc.longitude}\nВысота: ${loc.altitude}\nВремя: $time"
-        runOnUiThread { tvDannye.text = text }
+    private fun startDisplayThread() {
+        Thread {
+            val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+            while (running) {
+                val loc = lastLocation
+                val text = if (loc != null) {
+                    "Широта: ${loc.latitude}\nДолгота: ${loc.longitude}\nВысота: ${loc.altitude}\nВремя: ${sdf.format(Date())}"
+                } else {
+                    "Ожидание GPS..."
+                }
+                runOnUiThread { tvDannye.text = text }
+                Thread.sleep(2000)
+            }
+        }.start()
     }
 
     private fun startSenderThread() {
@@ -86,7 +94,7 @@ class LocationActivity : AppCompatActivity() {
                         while (running) {
                             val loc = lastLocation
                             if (loc != null) {
-                                val json = "{\"latitude\":${loc.latitude},\"longitude\":${loc.longitude},\"altitude\":${loc.altitude},\"timestamp\":\"${sdf.format(Date(loc.time))}\"}"
+                                val json = "{\"latitude\":${loc.latitude},\"longitude\":${loc.longitude},\"altitude\":${loc.altitude},\"timestamp\":\"${sdf.format(Date())}\"}"
                                 socket.send(json)
                                 socket.recvStr()
                             }
